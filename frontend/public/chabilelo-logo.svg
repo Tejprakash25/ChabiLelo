@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048" width="2048" height="2048" role="img" aria-label="ChabiLelo — The Pentagon Key Logo (Goodlad Twinstars Brand Family)">
+  <defs>
+    <!-- Deep midnight-navy radial background matching Goodlad Twinstars -->
+    <radialGradient id="cl-bg-glow" cx="50%" cy="50%" r="58%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#0F2242" />
+      <stop offset="48%" stop-color="#0B162C" />
+      <stop offset="78%" stop-color="#080B18" />
+      <stop offset="100%" stop-color="#080C17" />
+    </radialGradient>
+
+    <!-- Primary diagonal gradient: electric cyan (bottom-left) -> cobalt blue -> rich violet (top-right) -->
+    <linearGradient id="cl-brand-grad" x1="32%" y1="78%" x2="72%" y2="24%">
+      <stop offset="0%" stop-color="#14CAD8" />
+      <stop offset="22%" stop-color="#20AAC7" />
+      <stop offset="45%" stop-color="#2B86B6" />
+      <stop offset="68%" stop-color="#3E5AA2" />
+      <stop offset="86%" stop-color="#4D338C" />
+      <stop offset="100%" stop-color="#582083" />
+    </linearGradient>
+
+    <!-- Subtle top-left rim sheen for crisp faceted depth -->
+    <linearGradient id="cl-facet-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.11" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02" />
+    </linearGradient>
+
+    <!-- Subtle darker diagonal facet overlay -->
+    <linearGradient id="cl-facet-shade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#080C17" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#080C17" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Exact compound vector silhouette of The Pentagon Key -->
+    <clipPath id="cl-logo-clip">
+      <!-- Outer pentagon with top-right diagonal slice cut, minus inner pentagon cutout -->
+      <path fill-rule="evenodd" d="
+        M 1024 488
+        L 1342 722
+        L 1247 791
+        L 1024 631
+        L 594 945
+        L 758 1443
+        L 1289 1443
+        L 1453 945
+        L 1299 827
+        L 1394 758
+        L 1587 898
+        L 1373 1559
+        L 675 1559
+        L 460 898
+        Z
+      " />
+      <!-- Vertical key with hexagonal bow, inner hexagon hole, shaft, and two angled notched teeth -->
+      <path fill-rule="evenodd" d="
+        M 1024 694
+        L 1241 850
+        L 1241 1041
+        L 1088 1130
+        L 1088 1207
+        L 1189 1207
+        L 1144 1277
+        L 1088 1277
+        L 1088 1319
+        L 1189 1319
+        L 1144 1389
+        L 1088 1389
+        L 1088 1450
+        L 959 1450
+        L 959 1130
+        L 806 1041
+        L 806 850
+        Z
+        M 1024 822
+        L 910 903
+        L 910 983
+        L 1024 1048
+        L 1137 983
+        L 1137 903
+        Z
+      " />
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="2048" height="2048" fill="url(#cl-bg-glow)" />
+
+  <!-- Subtle outer halo ring matching parent logo atmosphere -->
+  <circle cx="1024" cy="1024" r="680" fill="none" stroke="#18325A" stroke-opacity="0.16" stroke-width="2" />
+
+  <!-- Main Logo Mark with Brand Gradient & Faceted Diagonal Ribbon Sheen -->
+  <g clip-path="url(#cl-logo-clip)">
+    <rect x="440" y="470" width="1170" height="1110" fill="url(#cl-brand-grad)" />
+
+    <!-- Diagonal translucent facet ribbons echoing Goodlad Twinstars -->
+    <polygon points="460,1559 860,1559 1480,488 1080,488" fill="url(#cl-facet-light)" />
+    <polygon points="620,1559 940,1559 1560,488 1240,488" fill="url(#cl-facet-shade)" />
+    <polygon points="880,1559 1120,1559 1620,690 1380,690" fill="url(#cl-facet-light)" />
+  </g>
+</svg>

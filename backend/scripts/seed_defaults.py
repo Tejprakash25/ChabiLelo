@@ -1,7 +1,10 @@
 from app.core.database import Base, SessionLocal, engine
-from app.core.enums import DestinationCategoryGroup
+from app.core.enums import BusinessConstitution, DestinationCategoryGroup, HotelStatus, UserRole
+from app.core.security import hash_password
 from app.models.config import PlatformConfig
+from app.models.hotel import Hotel, HotelGroup, Property, TrainingRecord
 from app.models.inventory import DestinationCategory
+from app.models.user import User
 
 DEFAULT_CONFIGS = [
     ("min_property_rooms", "40", "GATE", True, "Minimum guest rooms per property (non-negotiable)."),
@@ -47,8 +50,91 @@ def seed() -> None:
             if not db.query(DestinationCategory).filter(DestinationCategory.slug == slug).first():
                 db.add(DestinationCategory(slug=slug, name=name, group=group))
 
+        # Dev Platform Admin
+        if not db.query(User).filter(User.email == "admin@chabilelo.in").first():
+            db.add(
+                User(
+                    email="admin@chabilelo.in",
+                    phone="+91-9000000001",
+                    full_name="Goodlad Twinstars Admin",
+                    password_hash=hash_password("Admin@123"),
+                    role=UserRole.PLATFORM_ADMIN,
+                )
+            )
+
+        # Dev Sample Applicant Hotel (45 rooms, Lonavala) + Hotel Admin user
+        if not db.query(User).filter(User.email == "hotel@chabilelo.in").first():
+            grp = HotelGroup(
+                group_name="Sahyadri Hospitality Group",
+                primary_owner_name="Rohan Deshmukh",
+                owner_pan="ABCDE1234F",
+                declared_total_hotels=2,
+            )
+            db.add(grp)
+            db.flush()
+
+            hotel = Hotel(
+                hotel_group_id=grp.id,
+                legal_entity_name="Sahyadri Valley Resorts Pvt Ltd",
+                trading_name="Sahyadri Crest Resort",
+                business_constitution=BusinessConstitution.COMPANY,
+                pan_number="AABCS1429B",
+                gstin="27AABCS1429B1Z5",
+                authorized_signatory_name="Rohan Deshmukh",
+                contact_email="hotel@chabilelo.in",
+                contact_phone="+91-9822001122",
+                status=HotelStatus.APPLIED,
+                affidavit_accepted=True,
+            )
+            db.add(hotel)
+            db.flush()
+
+            db.add(
+                Property(
+                    hotel_id=hotel.id,
+                    property_name="Sahyadri Crest Resort Lonavala",
+                    address="Old Mumbai-Pune Highway, Tungarli, Lonavala",
+                    city="Lonavala",
+                    state="Maharashtra",
+                    region="Western Ghats",
+                    property_type="Resort",
+                    total_guest_rooms=45,
+                    amenities_summary="AC, Wi-Fi, Parking, Restaurant",
+                    extra_charges_disclosure="Meals, beverages, and spa billed directly at property. GST extra.",
+                )
+            )
+            db.add(
+                TrainingRecord(
+                    hotel_id=hotel.id,
+                    nominee_name="Sneha Kulkarni",
+                    nominee_contact="+91-9822003344",
+                )
+            )
+            db.add(
+                User(
+                    email="hotel@chabilelo.in",
+                    phone="+91-9822001122",
+                    full_name="Rohan Deshmukh",
+                    password_hash=hash_password("Hotel@123"),
+                    role=UserRole.HOTEL_ADMIN,
+                    hotel_id=hotel.id,
+                )
+            )
+
+        # Dev Unverified Member
+        if not db.query(User).filter(User.email == "member@chabilelo.in").first():
+            db.add(
+                User(
+                    email="member@chabilelo.in",
+                    phone="+91-9000000003",
+                    full_name="Demo Member",
+                    password_hash=hash_password("Member@123"),
+                    role=UserRole.MEMBER,
+                )
+            )
+
         db.commit()
-        print("Seeded ChabiLelo default PlatformConfig (D01-D18) and DestinationCategories.")
+        print("Seeded ChabiLelo defaults, DestinationCategories, and Phase 2 dev accounts.")
     finally:
         db.close()
 

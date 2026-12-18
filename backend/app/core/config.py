@@ -16,6 +16,16 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:5173"
 
+    # Private KYC document storage (local disk in dev; Cloudflare R2 in staging/prod)
+    LOCAL_UPLOAD_DIR: str = "./uploads/kyc_private"
+    MAX_UPLOAD_MB: int = 10
+
+    R2_ACCOUNT_ID: str = ""
+    R2_ACCESS_KEY_ID: str = ""
+    R2_SECRET_ACCESS_KEY: str = ""
+    R2_PRIVATE_DOCS_BUCKET: str = "chabilelo-kyc-private"
+    R2_PUBLIC_MEDIA_BUCKET: str = "chabilelo-media-public"
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
