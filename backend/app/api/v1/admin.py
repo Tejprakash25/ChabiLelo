@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -6,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.hotels import build_hotel_dossier
 from app.core.database import get_db
-from app.core.enums import HotelStatus, UserRole
+from app.core.enums import HotelStatus, MembershipPaymentStatus, UserRole
 from app.dependencies.auth import require_roles
 from app.models.config import PlatformConfig
 from app.models.hotel import Hotel, HotelDocument, HotelGroup, HotelLicence, Property
+from app.models.membership import MemberAccess, Membership, PlatformShare
 from app.models.user import User
 from app.schemas.common import PlatformConfigOut, PlatformConfigUpdate
 from app.schemas.hotel import (
@@ -21,6 +23,13 @@ from app.schemas.hotel import (
     HotelOut,
     HotelQueueItemOut,
     HotelStatusUpdateIn,
+)
+from app.schemas.membership import (
+    FinanceSummaryOut,
+    MembershipSuspendIn,
+    PlatformShareQueueItemOut,
+    PlatformShareRejectIn,
+    PlatformShareVerifyIn,
 )
 from app.services.audit import record_audit_event
 from app.services.eligibility import check_hotel_approval_readiness
@@ -211,3 +220,195 @@ def list_expiring_licences(
         .order_by(HotelLicence.expiry_date)
         .all()
     )
+
+
+# --- Phase 3: 20% Platform Share Verification, Finance Summary & Member Access Control ---
+
+
+def _serialize_share_item(db: Session, share: PlatformShare) -> PlatformShareQueueItemOut:
+    membership = db.get(Membership, share.membership_id)
+    hotel = db.get(Hotel, share.originating_hotel_id)
+    member = db.get(User, membership.member_user_id)
+    access = db.query(MemberAccess).filter(MemberAccess.membership_id == membership.id).first()
+    return PlatformShareQueueItemOut(
+        share_id=share.id,
+        membership_id=membership.id,
+        membership_code=membership.membership_code,
+        hotel_id=hotel.id,
+        hotel_name=hotel.trading_name,
+        member_name=member.full_name,
+        member_email=member.email,
+        net_consideration_excl_gst=membership.net_consideration_excl_gst,
+        share_due_excl_gst=share.share_due_excl_gst,
+        gst_due=share.gst_due,
+        total_due_incl_gst=share.share_due_excl_gst + share.gst_due,
+        amount_received=share.amount_received,
+        remittance_reference=share.remittance_reference,
+        payment_status=membership.payment_status,
+        is_verified=share.is_verified,
+        verified_at=share.verified_at,
+        exchange_active=bool(access and access.exchange_active),
+    )
+
+
+@router.get("/finance/summary", response_model=FinanceSummaryOut)
+def get_finance_summary(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.PLATFORM_ADMIN, UserRole.FINANCE_REVIEWER)),
+) -> FinanceSummaryOut:
+    shares = db.query(PlatformShare).all()
+    active_count = db.query(MemberAccess).filter(MemberAccess.exchange_active.is_(True)).count()
+    total_count = len(shares)
+    due_excl = sum((s.share_due_excl_gst for s in shares), Decimal("0.00"))
+    due_gst = sum((s.gst_due for s in shares), Decimal("0.00"))
+    received = sum((s.amount_received for s in shares), Decimal("0.00"))
+    outstanding = max((due_excl + due_gst) - received, Decimal("0.00"))
+
+    return FinanceSummaryOut(
+        total_memberships=total_count,
+        active_members=active_count,
+        pending_members=max(total_count - active_count, 0),
+        total_share_due_excl_gst=due_excl,
+        total_share_gst_due=due_gst,
+        total_received=received,
+        total_outstanding=outstanding,
+    )
+
+
+@router.get("/shares", response_model=list[PlatformShareQueueItemOut])
+def list_platform_shares(
+    verified: bool | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.PLATFORM_ADMIN, UserRole.FINANCE_REVIEWER)),
+) -> list[PlatformShareQueueItemOut]:
+    query = db.query(PlatformShare).order_by(PlatformShare.created_at.desc())
+    if verified is not None:
+        query = query.filter(PlatformShare.is_verified.is_(verified))
+    return [_serialize_share_item(db, s) for s in query.all()]
+
+
+@router.patch("/shares/{share_id}/verify", response_model=PlatformShareQueueItemOut)
+def verify_platform_share(
+    share_id: str,
+    payload: PlatformShareVerifyIn,
+    db: Session = Depends(get_db),
+    reviewer: User = Depends(require_roles(UserRole.PLATFORM_ADMIN, UserRole.FINANCE_REVIEWER)),
+) -> PlatformShareQueueItemOut:
+    """
+    Non-negotiable individual activation gate (notes.md Section 5.3):
+    Full verified 20% share + GST must be received before MemberAccess.exchange_active becomes True.
+    """
+    share = db.get(PlatformShare, share_id)
+    if not share:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment record not found.")
+
+    expected_total = share.share_due_excl_gst + share.gst_due
+    if payload.amount_received < expected_total:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"Partial payment cannot activate member access. "
+                f"Expected at least {expected_total} (20% share {share.share_due_excl_gst} + GST {share.gst_due}), "
+                f"received {payload.amount_received}."
+            ),
+        )
+
+    membership = db.get(Membership, share.membership_id)
+    access = db.query(MemberAccess).filter(MemberAccess.membership_id == membership.id).first()
+    now = datetime.now(timezone.utc)
+
+    share.amount_received = payload.amount_received
+    share.remittance_reference = payload.remittance_reference.strip()
+    share.is_verified = True
+    share.verified_by_user_id = reviewer.id
+    share.verified_at = now
+
+    membership.payment_status = MembershipPaymentStatus.VERIFIED_ACTIVE
+    if access:
+        access.exchange_active = True
+        access.activated_at = now
+        access.suspension_reason = None
+
+    record_audit_event(
+        db,
+        reviewer.id,
+        "platform_share.verified",
+        "platform_share",
+        share.id,
+        {"membership_id": membership.id, "amount_received": str(payload.amount_received)},
+    )
+    record_audit_event(
+        db,
+        reviewer.id,
+        "member_access.activated",
+        "member_access",
+        access.id if access else membership.id,
+        {"membership_code": membership.membership_code},
+    )
+    db.commit()
+    db.refresh(share)
+    return _serialize_share_item(db, share)
+
+
+@router.patch("/shares/{share_id}/reject", response_model=PlatformShareQueueItemOut)
+def reject_platform_share(
+    share_id: str,
+    payload: PlatformShareRejectIn,
+    db: Session = Depends(get_db),
+    reviewer: User = Depends(require_roles(UserRole.PLATFORM_ADMIN, UserRole.FINANCE_REVIEWER)),
+) -> PlatformShareQueueItemOut:
+    share = db.get(PlatformShare, share_id)
+    if not share:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment record not found.")
+
+    membership = db.get(Membership, share.membership_id)
+    access = db.query(MemberAccess).filter(MemberAccess.membership_id == membership.id).first()
+
+    share.is_verified = False
+    membership.payment_status = MembershipPaymentStatus.REJECTED_MISMATCH
+    if access:
+        access.exchange_active = False
+
+    record_audit_event(
+        db,
+        reviewer.id,
+        "platform_share.rejected",
+        "platform_share",
+        share.id,
+        {"reason": payload.reason},
+    )
+    db.commit()
+    db.refresh(share)
+    return _serialize_share_item(db, share)
+
+
+@router.patch("/memberships/{membership_id}/suspend", response_model=PlatformShareQueueItemOut)
+def suspend_or_refund_membership(
+    membership_id: str,
+    payload: MembershipSuspendIn,
+    db: Session = Depends(get_db),
+    reviewer: User = Depends(require_roles(UserRole.PLATFORM_ADMIN, UserRole.FINANCE_REVIEWER)),
+) -> PlatformShareQueueItemOut:
+    membership = db.get(Membership, membership_id)
+    if not membership:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership not found.")
+    share = db.query(PlatformShare).filter(PlatformShare.membership_id == membership.id).first()
+    access = db.query(MemberAccess).filter(MemberAccess.membership_id == membership.id).first()
+
+    membership.payment_status = (
+        MembershipPaymentStatus.REFUNDED_CANCELLED if payload.refunded else MembershipPaymentStatus.SUSPENDED
+    )
+    if access:
+        access.exchange_active = False
+        access.suspension_reason = payload.reason
+
+    record_audit_event(
+        db,
+        reviewer.id,
+        "member_access.revoked",
+        "membership",
+        membership.id,
+        {"refunded": payload.refunded, "reason": payload.reason},
+    )
+    db.commit()
+    return _serialize_share_item(db, share)

@@ -1,3 +1,64 @@
+/* Theme: ChabiLelo Warm Paper 60-30-10 | Shape: Hairline 1px Workbench | Floor: Verified */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* 60% Quiet Foundation */
+  --background: #faf9f6;
+  --surface-subtle: #f3f1ec;
+
+  /* 30% Quiet Supporting Surfaces & Ink */
+  --card: #ffffff;
+  --foreground: #0f172a;
+  --muted-foreground: #475569;
+  --border: #e2e0d8;
+  --header-bg: #0b1120;
+  --header-fg: #f8fafc;
+  --header-muted: #94a3b8;
+  --header-border: #1e293b;
+
+  /* 10% Bold Accent (Cyan-Teal aligned with ChabiLelo Pentagon Key) */
+  --primary: #0e7490;
+  --primary-hover: #155e75;
+  --primary-foreground: #ffffff;
+
+  /* Functional Status Tokens */
+  --success: #15803d;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --warning: #b45309;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --destructive: #b91c1c;
+  --destructive-bg: #fef2f2;
+  --destructive-border: #fecaca;
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

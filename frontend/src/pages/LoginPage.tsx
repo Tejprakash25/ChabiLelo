@@ -25,7 +25,7 @@ export function LoginPage() {
         body: JSON.stringify({ email, password })
       });
       setAuthSession(data.access_token, data.role);
-      if (data.role === "platform_admin" || data.role === "compliance_reviewer") {
+      if (data.role === "platform_admin" || data.role === "compliance_reviewer" || data.role === "finance_reviewer") {
         navigate("/admin");
       } else if (data.role === "hotel_admin" || data.role === "hotel_staff") {
         navigate("/hotel");
@@ -33,69 +33,69 @@ export function LoginPage() {
         navigate("/member");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <PortalShell portalName="Sign In" subtitle="Authenticate into the Admin, Hotel, or Member portal.">
-      <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <PortalShell portalName="Sign In" subtitle="Sign in to your Admin, Hotel, or Member account.">
+      <div className="max-w-md rounded-[8px] border border-[var(--border)] bg-[var(--card)] p-6">
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
+            <label className="block text-xs font-medium text-[var(--foreground)] mb-1">Email</label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--card)] px-3 text-sm"
               required
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
+            <label className="block text-xs font-medium text-[var(--foreground)] mb-1">Password</label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--card)] px-3 text-sm"
               required
             />
           </div>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p className="text-xs text-[var(--destructive)]">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-[#080C17] py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="h-9 w-full rounded-[6px] bg-[var(--primary)] text-sm font-medium text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] disabled:opacity-50 transition-colors"
           >
-            {loading ? "Signing in..." : "Sign In"}
+            {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <div className="mt-5 pt-4 border-t border-slate-100">
-          <p className="text-xs font-medium text-slate-500 mb-2">Quick-fill seeded dev accounts:</p>
+        <div className="mt-5 pt-4 border-t border-[var(--border)]">
+          <p className="text-xs text-[var(--muted-foreground)] mb-2">Demo accounts:</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => { setEmail("admin@chabilelo.in"); setPassword("Admin@123"); }}
-              className="rounded border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50"
+              className="h-7 rounded-[6px] border border-[var(--border)] px-2.5 text-xs hover:bg-[var(--surface-subtle)]"
             >
-              Platform Admin
+              Admin
             </button>
             <button
               type="button"
               onClick={() => { setEmail("hotel@chabilelo.in"); setPassword("Hotel@123"); }}
-              className="rounded border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50"
+              className="h-7 rounded-[6px] border border-[var(--border)] px-2.5 text-xs hover:bg-[var(--surface-subtle)]"
             >
-              Demo Hotel (45 rooms)
+              Demo Hotel
             </button>
             <button
               type="button"
               onClick={() => { setEmail("member@chabilelo.in"); setPassword("Member@123"); }}
-              className="rounded border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50"
+              className="h-7 rounded-[6px] border border-[var(--border)] px-2.5 text-xs hover:bg-[var(--surface-subtle)]"
             >
-              Unverified Member
+              Member
             </button>
           </div>
         </div>

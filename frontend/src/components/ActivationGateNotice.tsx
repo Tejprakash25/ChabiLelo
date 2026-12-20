@@ -7,23 +7,22 @@ interface Props {
 
 export function ActivationGateNotice({
   membershipCode,
-  message = "Exchange access pending payment verification."
+  message = "Your account is waiting for payment verification."
 }: Props) {
   return (
-    <div className="max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-6">
-      <div className="flex items-center gap-2 text-amber-900 font-medium mb-2">
+    <div className="max-w-lg rounded-[8px] border border-[var(--warning-border)] bg-[var(--warning-bg)] p-6">
+      <div className="flex items-center gap-2 text-[var(--warning)] font-semibold text-sm mb-2">
         <Lock className="w-4 h-4" />
-        <span>Exchange Access Locked</span>
+        <span>Account Pending Verification</span>
       </div>
-      <p className="text-sm text-amber-900/90 mb-3">{message}</p>
+      <p className="text-sm text-[var(--foreground)] mb-3">{message}</p>
       {membershipCode && (
-        <p className="text-xs text-amber-800">
-          Membership ID: <span className="font-mono font-medium">{membershipCode}</span>
+        <p className="text-xs text-[var(--muted-foreground)]">
+          Membership ID: <span className="font-mono font-semibold text-[var(--foreground)]">{membershipCode}</span>
         </p>
       )}
-      <p className="text-xs text-stone-600 mt-4">
-        Hotel directory, destination search, availability, and booking unlock automatically once your
-        originating hotel&apos;s platform verification is complete.
+      <p className="text-xs text-[var(--muted-foreground)] mt-4">
+        Hotel listings and stay bookings open automatically as soon as your hotel&apos;s payment is verified.
       </p>
     </div>
   );
